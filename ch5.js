@@ -22,36 +22,28 @@ async function loadDocumentFonts(pdf){
     {file:'eina03-bold.ttf',family:'Eina03Bold',label:'Eina 03 Bold'},
     {file:'aptos-regular.ttf',family:'Aptos',label:'Aptos Regular'}
   ];
-  const entries=await Promise.all(fonts.map(async f=>{
+  const loaded=await Promise.all(fonts.map(async f=>{
     try{
       const path=user.id+'/assets/'+companyId+'/'+f.file;
       const {data,error}=await sb.storage.from('documents').createSignedUrl(path,90);
-      if(error||!data?.signedUrl)return null;
+      if(error||!data?.signedUrl)return false;
       const response=await fetch(data.signedUrl);
-      if(!response.ok)return null;
+      if(!response.ok)return false;
       const bytes=new Uint8Array(await response.arrayBuffer());
       let binary='';
       for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
-      return {...f,data:btoa(binary)};
-    }catch(e){return null}
+      pdf.addFileToVFS(f.file,btoa(binary));
+      // Physical bold face, not synthetic bold.
+      pdf.addFont(f.file,f.family,'normal');
+      const registered=pdf.getFont(f.family,'normal');
+      if(!registered||registered.fontName!==f.family||!registered.metadata?.Unicode)throw new Error(f.label);
+      return true;
+    }catch(e){console.warn('PDF font unavailable: '+f.label,e);return false}
   }));
-  const missing=fonts.filter((f,i)=>!entries[i]).map(f=>f.label);
-  if(!missing.length){
-    try{
-      for(const f of entries){
-        pdf.addFileToVFS(f.file,f.data);
-        // Each physical font face is its own family, normal style.
-        // Eina03Bold already contains the bold outlines.
-        pdf.addFont(f.file,f.family,'normal');
-        const registered=pdf.getFont(f.family,'normal');
-        if(!registered||registered.fontName!==f.family||!registered.metadata?.Unicode)throw new Error(f.label);
-      }
-      return {normal:'Aptos',bold:'Eina03Bold',boldStyle:'normal'};
-    }catch(e){missing.push('veljavni pisavi TTF ('+e.message+')')}
-  }
-  if(!confirm('Za zahtevano tipografijo naloži v Nastavitve → PDF in izvozi: '+missing.join(', ')+'.\n\nŽeliš ta testni PDF začasno izvoziti z nadomestno pisavo Noto Sans?'))return null;
-  await loadPdfFonts(pdf);
-  return {normal:'NotoSans',bold:'NotoSans',boldStyle:'bold'};
+  const [eina,aptos]=loaded;
+  if(!eina&&!confirm('Pisava Eina 03 Bold ni na voljo ali je ni mogoče prebrati. Želiš začasni testni izvoz z nadomestnim poudarkom Noto Sans Bold?'))return null;
+  if(!eina||!aptos)await loadPdfFonts(pdf);
+  return {normal:aptos?'Aptos':'NotoSans',bold:eina?'Eina03Bold':'NotoSans',boldStyle:eina?'normal':'bold'};
 }
 async function loadBrandFont(pdf){
   const path=user.id+'/assets/'+companyId+'/brand-twcen-bold.ttf';
