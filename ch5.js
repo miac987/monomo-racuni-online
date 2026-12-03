@@ -17,6 +17,42 @@ async function loadPdfFonts(pdf){
     pdf.addFont(f.name+'.ttf','NotoSans',f.style);
   }
 }
+async function loadDocumentFonts(pdf){
+  const fonts=[
+    {file:'eina03-bold.ttf',family:'Eina03Bold',label:'Eina 03 Bold'},
+    {file:'aptos-regular.ttf',family:'Aptos',label:'Aptos Regular'}
+  ];
+  const entries=await Promise.all(fonts.map(async f=>{
+    try{
+      const path=user.id+'/assets/'+companyId+'/'+f.file;
+      const {data,error}=await sb.storage.from('documents').createSignedUrl(path,90);
+      if(error||!data?.signedUrl)return null;
+      const response=await fetch(data.signedUrl);
+      if(!response.ok)return null;
+      const bytes=new Uint8Array(await response.arrayBuffer());
+      let binary='';
+      for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+      return {...f,data:btoa(binary)};
+    }catch(e){return null}
+  }));
+  const missing=fonts.filter((f,i)=>!entries[i]).map(f=>f.label);
+  if(!missing.length){
+    try{
+      for(const f of entries){
+        pdf.addFileToVFS(f.file,f.data);
+        // Each physical font face is its own family, normal style.
+        // Eina03Bold already contains the bold outlines.
+        pdf.addFont(f.file,f.family,'normal');
+        const registered=pdf.getFont(f.family,'normal');
+        if(!registered||registered.fontName!==f.family||!registered.metadata?.Unicode)throw new Error(f.label);
+      }
+      return {normal:'Aptos',bold:'Eina03Bold',boldStyle:'normal'};
+    }catch(e){missing.push('veljavni pisavi TTF ('+e.message+')')}
+  }
+  if(!confirm('Za zahtevano tipografijo naloži v Nastavitve → PDF in izvozi: '+missing.join(', ')+'.\n\nŽeliš ta testni PDF začasno izvoziti z nadomestno pisavo Noto Sans?'))return null;
+  await loadPdfFonts(pdf);
+  return {normal:'NotoSans',bold:'NotoSans',boldStyle:'bold'};
+}
 async function loadBrandFont(pdf){
   const path=user.id+'/assets/'+companyId+'/brand-twcen-bold.ttf';
   const {data,error}=await sb.storage.from('documents').createSignedUrl(path,90);
@@ -113,18 +149,19 @@ async function makePdf(d){
     return false;
   }
   const pdf=new jspdf.jsPDF({unit:'mm',format:'a4'});
-  try{await loadPdfFonts(pdf)}catch(e){alert('Pisav za PDF ni bilo mogoče naložiti.');return false}
-  const normal=()=>pdf.setFont('NotoSans','normal'),bold=()=>pdf.setFont('NotoSans','bold');
+  let faces;
+  try{faces=await loadDocumentFonts(pdf);if(!faces)return false}catch(e){alert('Pisav za PDF ni bilo mogoče naložiti: '+e.message);return false}
+  const normal=()=>pdf.setFont(faces.normal,'normal'),bold=()=>pdf.setFont(faces.bold,faces.boldStyle);
   const rule=(y,x1=20,x2=190)=>{pdf.setDrawColor(205);pdf.setLineWidth(.18);pdf.line(x1,y,x2,y)};
   const text=(v,x,y,options={})=>pdf.text(String(v??''),x,y,options);
-  const label=(v,x,y)=>{normal();pdf.setFontSize(7.5);pdf.setTextColor(95);text(v,x,y);pdf.setTextColor(15)};
-  const section=(v,x,y)=>{bold();pdf.setFontSize(8);pdf.setTextColor(15);text(v,x,y)};
+  const label=(v,x,y)=>{normal();pdf.setFontSize(7.5);pdf.setTextColor(0);text(v,x,y);pdf.setTextColor(0)};
+  const section=(v,x,y)=>{bold();pdf.setFontSize(8);pdf.setTextColor(0);text(v,x,y)};
   const para=(v,x,y,width,step=4.4)=>{
     const lines=pdf.splitTextToSize(String(v??''),width);
     pdf.text(lines,x,y);
     return y+Math.max(1,lines.length)*step;
   };
-  pdf.setTextColor(15);
+  pdf.setTextColor(0);
   const logo=await assetData(c.logo_url);
   let logoDrawn=false;
   if(logo)try{
@@ -160,7 +197,10 @@ async function makePdf(d){
   normal();pdf.setFontSize(8.7);
   for(const line of [cl.billing_address||cl.address,cl.billing_postal||cl.postal,cl.tax?(String(cl.tax).startsWith('SI')?'ID za DDV: ':'Davčna št.: ')+cl.tax:''].filter(Boolean))ly=para(line,20,ly,78);
   label('Sklic',108,y);bold();pdf.setFontSize(10);text(paymentReference(d),190,y,{align:'right'});
-  label('Namen plačila',108,y+6);normal();pdf.setFontSize(8.7);ry=para(paymentPurpose(d),108,y+11,82);
+  label('Namen plačila',108,y+6);normal();pdf.setFontSize(8.7);
+  const purposeLines=pdf.splitTextToSize(paymentPurpose(d),82);
+  pdf.text(purposeLines,190,y+11,{align:'right'});
+  ry=y+11+Math.max(1,purposeLines.length)*4.4;
   y=Math.max(ly,ry)+6;
   if(pr){
     section('PROJEKT',20,y);y+=5;
@@ -180,9 +220,9 @@ async function makePdf(d){
   const heads=['Opis','Kol.','EM','Cena/EM','Popust','DDV','Vrednost'];
   const header=()=>{
     rule(y);y+=5;
-    normal();pdf.setFontSize(7.6);pdf.setTextColor(80);
+    normal();pdf.setFontSize(7.6);pdf.setTextColor(0);
     heads.forEach((v,i)=>text(v,cols[i],y,{align:i?'right':'left'}));
-    pdf.setTextColor(15);y+=3;rule(y);y+=5.5;
+    pdf.setTextColor(0);y+=3;rule(y);y+=5.5;
   };
   const page=()=>{pdf.addPage();y=25;normal();pdf.setFontSize(8);text(title+'  '+d.number,20,15);text('MONOMO',190,15,{align:'right'});rule(19)};
   if(y>230)page();
@@ -252,9 +292,9 @@ async function makePdf(d){
     text('Plačilni pogoji: '+(d.payment_terms||'Plačilo po valuti'),20,279);
     text('Račun pripravila: '+(d.prepared_by||'Mia Crnič'),20,283);
     if(pages>1)text(i+' / '+pages,190,279,{align:'right'});
-    pdf.setTextColor(90);pdf.setFontSize(6.7);
+    pdf.setTextColor(0);pdf.setFontSize(6.7);
     const footer=[c.name,c.address,c.postal,c.email,c.phone,c.website,'Matična: '+c.reg,(c.vat_registered?'ID za DDV':'Davčna št.')+': '+c.tax,'TRR: '+c.iban].filter(Boolean).join('  |  ');
-    pdf.text(pdf.splitTextToSize(footer,170),20,288);pdf.setTextColor(15);
+    pdf.text(pdf.splitTextToSize(footer,170),20,288);pdf.setTextColor(0);
   }
   const blob=pdf.output('blob'),path=user.id+'/'+companyId+'/'+(d.doc_type==='invoice'?'racuni':'predracuni')+'/'+d.number+'.pdf';
   const up=await sb.storage.from('documents').upload(path,blob,{contentType:'application/pdf',upsert:true});
