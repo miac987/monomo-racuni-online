@@ -155,7 +155,7 @@ async function makePdf(d,{preview=false}={}){
   const rule=(y,x1=20,x2=190)=>{pdf.setDrawColor(205);pdf.setLineWidth(.18);pdf.line(x1,y,x2,y)};
   const text=(v,x,y,options={})=>pdf.text(String(v??''),x,y,options);
   const label=(v,x,y)=>{normal();pdf.setFontSize(7.5);pdf.setTextColor(0);text(v,x,y);pdf.setTextColor(0)};
-  const section=(v,x,y)=>{bold();pdf.setFontSize(8);pdf.setTextColor(0);text(v,x,y)};
+  const section=(v,x,y)=>{bold();pdf.setFontSize(9);pdf.setTextColor(0);text(v,x,y)};
   const para=(v,x,y,width,step=4.4)=>{
     const lines=pdf.splitTextToSize(String(v??''),width);
     pdf.text(lines,x,y);
@@ -176,35 +176,42 @@ async function makePdf(d,{preview=false}={}){
     pdf.setFontSize(10);text('arhitekti',20,26);
   }
   const title=d.doc_type==='invoice'?'RAČUN':'PREDRAČUN';
-  bold();pdf.setFontSize(23);text(title,190,20,{align:'right'});
-  normal();pdf.setFontSize(10);text(d.number,190,27,{align:'right'});
-  rule(33);
-  section('IZDAJATELJ',20,41);
-  bold();pdf.setFontSize(10);let ly=para(c.name,20,47,78);
+  bold();pdf.setFontSize(d.doc_type==='invoice'?36:30);
+  if(pdf.getTextWidth(title)>82)pdf.setFontSize(pdf.getFontSize()*82/pdf.getTextWidth(title));
+  text(title,190,24,{align:'right'});
+  normal();pdf.setFontSize(10);text(d.number,190,31,{align:'right'});
+  rule(38);
+  section('IZDAJATELJ',20,46);
+  bold();pdf.setFontSize(11);let ly=para(c.name,20,53,78,5);
   normal();pdf.setFontSize(8.7);
   for(const line of [c.address,c.postal+', Slovenija',(c.vat_registered?'ID za DDV: ':'Davčna št.: ')+c.tax,'Matična št.: '+c.reg])ly=para(line,20,ly,78);
   const delta=days(d.issue_date,d.due_date);
   const period=d.service_from===d.service_to?displayDate(d.service_from):displayDate(d.service_from)+' – '+displayDate(d.service_to);
   const pairs=[['Datum izdaje',displayDate(d.issue_date)],[d.doc_type==='invoice'?'Rok plačila':'Velja do',displayDate(d.due_date)+([8,30].includes(delta)?' ('+delta+' dni)':'')],['Datum opravljene storitve',period],['Kraj izdaje',c.city||'Ljubljana']];
-  let ry=43;
-  for(const pair of pairs){label(pair[0],108,ry);normal();pdf.setFontSize(8.8);text(pair[1],190,ry+4.4,{align:'right'});ry+=10}
+  let ry=46;
+  for(const pair of pairs){
+    label(pair[0],108,ry);normal();pdf.setFontSize(8.8);
+    const valueLines=pdf.splitTextToSize(String(pair[1]),40);
+    pdf.text(valueLines,190,ry,{align:'right'});
+    ry+=Math.max(7,valueLines.length*4.2+2);
+  }
   let y=Math.max(ly,ry)+3;
   rule(y);y+=7;
   section('NAROČNIK',20,y);
   section('SKLIC / REFERENCA',108,y);
-  y+=6;
-  bold();pdf.setFontSize(10);ly=para(cl.name,20,y,78);
+  y+=8;
+  bold();pdf.setFontSize(14);ly=para(cl.name,20,y,78,6.1);
   normal();pdf.setFontSize(8.7);
   for(const line of [cl.billing_address||cl.address,cl.billing_postal||cl.postal,cl.tax?(String(cl.tax).startsWith('SI')?'ID za DDV: ':'Davčna št.: ')+cl.tax:''].filter(Boolean))ly=para(line,20,ly,78);
-  label('Sklic',108,y);bold();pdf.setFontSize(10);text(paymentReference(d),190,y,{align:'right'});
-  label('Namen plačila',108,y+6);normal();pdf.setFontSize(8.7);
-  const purposeLines=pdf.splitTextToSize(paymentPurpose(d),82);
-  pdf.text(purposeLines,190,y+11,{align:'right'});
-  ry=y+11+Math.max(1,purposeLines.length)*4.4;
+  label('Sklic',108,y);bold();pdf.setFontSize(11);text(paymentReference(d),190,y,{align:'right'});
+  label('Namen plačila',108,y+7);normal();pdf.setFontSize(8.7);
+  const purposeLines=pdf.splitTextToSize(paymentPurpose(d),53);
+  pdf.text(purposeLines,190,y+7,{align:'right'});
+  ry=y+7+Math.max(1,purposeLines.length)*4.4;
   y=Math.max(ly,ry)+6;
   if(pr){
     section('PROJEKT',20,y);y+=5;
-    bold();pdf.setFontSize(9);y=para(pr.project_no+(pr.name?' – '+pr.name:''),20,y,170);
+    bold();pdf.setFontSize(11);y=para(pr.project_no+(pr.name?' – '+pr.name:''),20,y,170,5);
     normal();pdf.setFontSize(8.5);
     const info=[];
     if(pr.contract_no)info.push('Pogodba št. '+pr.contract_no+(pr.contract_date?' z dne '+displayDate(pr.contract_date):''));
@@ -220,7 +227,7 @@ async function makePdf(d,{preview=false}={}){
   const heads=['Opis','Kol.','EM','Cena/EM','Popust','DDV','Vrednost'];
   const header=()=>{
     rule(y);y+=5;
-    normal();pdf.setFontSize(7.6);pdf.setTextColor(0);
+    bold();pdf.setFontSize(8.1);pdf.setTextColor(0);
     heads.forEach((v,i)=>text(v,cols[i],y,{align:i?'right':'left'}));
     pdf.setTextColor(0);y+=3;rule(y);y+=5.5;
   };
@@ -250,15 +257,18 @@ async function makePdf(d,{preview=false}={}){
   const taxes=c.vat_registered&&d.vat_mode==='Običajni DDV'?Object.entries(s.by).filter(([r])=>+r>0).map(([r,v])=>['DDV ('+r+' %)',v.vat]):[['DDV',0]];
   if(!taxes.length)taxes.push(['DDV',0]);
   const totals=[['Vrednost pred popustom',s.gross],['Popust',-s.discount],['Osnova brez DDV',s.net],...taxes];
-  if(y+totals.length*5.2+17>250)page();
+  if(y+totals.length*5.2+28>250)page();
   normal();pdf.setFontSize(8.5);
   for(const [l,v] of totals){
     text(l,119,y);text((v<0?'− ':'')+fmt(Math.abs(v)),190,y,{align:'right'});y+=5.2;
   }
   rule(y-1,119,190);y+=6;
-  label('SKUPAJ ZA PLAČILO',119,y);
-  bold();pdf.setFontSize(15);text(fmt(s.total),190,y+7,{align:'right'});
-  y+=16;
+  bold();pdf.setFontSize(9);text('SKUPAJ ZA PLAČILO',190,y,{align:'right'});
+  pdf.setFontSize(27);
+  const grand=fmt(s.total);
+  if(pdf.getTextWidth(grand)>71)pdf.setFontSize(pdf.getFontSize()*71/pdf.getTextWidth(grand));
+  text(grand,190,y+12,{align:'right'});
+  y+=20;
   const notes=[];
   if(!c.vat_registered)notes.push('DDV ni obračunan v skladu s 94. členom ZDDV-1.');
   else if(d.vat_mode==='Obrnjena davčna obveznost')notes.push('Obrnjena davčna obveznost (reverse charge).');
@@ -288,7 +298,7 @@ async function makePdf(d,{preview=false}={}){
   const pages=pdf.getNumberOfPages();
   for(let i=1;i<=pages;i++){
     pdf.setPage(i);rule(274);
-    if(preview){bold();pdf.setFontSize(7.5);text('PREDOGLED · NI RAČUN · NE PLAČAJ',20,8);normal();pdf.setFontSize(7);text('Rev. 5 | '+faces.bold+' / '+faces.normal,190,8,{align:'right'});}
+    if(preview){bold();pdf.setFontSize(7.5);text('PREDOGLED · NI RAČUN · NE PLAČAJ',20,8);normal();pdf.setFontSize(7);text('Rev. 6 | '+faces.bold+' / '+faces.normal,190,8,{align:'right'});}
     normal();pdf.setFontSize(7.2);
     text('Plačilni pogoji: '+(d.payment_terms||'Plačilo po valuti'),20,279);
     text('Račun pripravila: '+(d.prepared_by||'Mia Crnič'),20,283);
@@ -298,8 +308,8 @@ async function makePdf(d,{preview=false}={}){
     pdf.text(pdf.splitTextToSize(footer,170),20,288);pdf.setTextColor(0);
   }
   if(preview){
-    pdf.setProperties({title:'MONOMO – predogled oblikovanja revizija 5',subject:'Pisave: '+faces.bold+' / '+faces.normal});
-    pdf.save('MONOMO_PREDOGLED_rev5.pdf');
+    pdf.setProperties({title:'MONOMO – predogled oblikovanja revizija 6',subject:'Pisave: '+faces.bold+' / '+faces.normal});
+    pdf.save('MONOMO_PREDOGLED_rev6.pdf');
     return true;
   }
   const blob=pdf.output('blob'),path=user.id+'/'+companyId+'/'+(d.doc_type==='invoice'?'racuni':'predracuni')+'/'+d.number+'.pdf';
