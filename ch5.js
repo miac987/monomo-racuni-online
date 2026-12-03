@@ -127,10 +127,17 @@ function drawUPN(pdf,qr,x,y){
   }
 }
 function pdfFilename(d){return d.number+'_'+slug(client(d.client_id)?.name||'NAROCNIK')+'.pdf'}
-async function makePdf(d){
-  const c=company(),cl=client(d.client_id),pr=project(d.project_id);
+async function previewPdfLayout(){
+  const t=today();
+  const d={doc_type:'invoice',number:'R-'+t.slice(0,4)+'-0000',year:+t.slice(0,4),seq:0,issue_date:t,due_date:add(t,8),service_from:t,service_to:t,payment_terms:'Plačilo po valuti',purpose_code:'OTHR',purpose:'Predogled oblikovanja',vat_mode:'Običajni DDV',items:[{phase:'DGD',description:'Izdelava projektne dokumentacije',qty:1,unit:'storitev',price:100,discount:5,vat:22}],notes:''};
+  try{await makePdf(d,{preview:true})}catch(e){console.error(e);alert('Predogleda ni bilo mogoče izdelati: '+e.message)}
+}
+async function makePdf(d,{preview=false}={}){
+  const c=preview?{...company(),iban:'SI56 0000 0000 0000 000'}:company();
+  const cl=preview?{name:'VZORČNI NAROČNIK',address:'Vzorčna ulica 1',postal:'1000 Ljubljana'}:client(d.client_id);
+  const pr=preview?{project_no:'TEST-01',name:'Vzorčni projekt',order_no:'01'}:project(d.project_id);
   if(!cl){alert('Izberi naročnika.');return false}
-  const ads=addenda.filter(a=>a.project_id===d.project_id),s=calc(d.items,d.vat_mode,c.vat_registered);
+  const ads=preview?[]:addenda.filter(a=>a.project_id===d.project_id),s=calc(d.items,d.vat_mode,c.vat_registered);
   const paid=d.payment_terms==='Plačano';
   let qr=null;
   try{
@@ -143,6 +150,7 @@ async function makePdf(d){
   const pdf=new jspdf.jsPDF({unit:'mm',format:'a4'});
   let faces;
   try{faces=await loadDocumentFonts(pdf);if(!faces)return false}catch(e){alert('Pisav za PDF ni bilo mogoče naložiti: '+e.message);return false}
+  if(preview&&faces.bold!=='Eina03Bold'){alert('Predogled ni ustvarjen: pisava Eina 03 Bold ni bila uspešno vdelana. Preveri naloženo datoteko TTF.');return false}
   const normal=()=>pdf.setFont(faces.normal,'normal'),bold=()=>pdf.setFont(faces.bold,faces.boldStyle);
   const rule=(y,x1=20,x2=190)=>{pdf.setDrawColor(205);pdf.setLineWidth(.18);pdf.line(x1,y,x2,y)};
   const text=(v,x,y,options={})=>pdf.text(String(v??''),x,y,options);
@@ -280,6 +288,7 @@ async function makePdf(d){
   const pages=pdf.getNumberOfPages();
   for(let i=1;i<=pages;i++){
     pdf.setPage(i);rule(274);
+    if(preview){bold();pdf.setFontSize(7.5);text('PREDOGLED · NI RAČUN · NE PLAČAJ',20,8);normal();pdf.setFontSize(7);text('Rev. 5 | '+faces.bold+' / '+faces.normal,190,8,{align:'right'});}
     normal();pdf.setFontSize(7.2);
     text('Plačilni pogoji: '+(d.payment_terms||'Plačilo po valuti'),20,279);
     text('Račun pripravila: '+(d.prepared_by||'Mia Crnič'),20,283);
@@ -287,6 +296,11 @@ async function makePdf(d){
     pdf.setTextColor(0);pdf.setFontSize(6.7);
     const footer=[c.name,c.address,c.postal,c.email,c.phone,c.website,'Matična: '+c.reg,(c.vat_registered?'ID za DDV':'Davčna št.')+': '+c.tax,'TRR: '+c.iban].filter(Boolean).join('  |  ');
     pdf.text(pdf.splitTextToSize(footer,170),20,288);pdf.setTextColor(0);
+  }
+  if(preview){
+    pdf.setProperties({title:'MONOMO – predogled oblikovanja revizija 5',subject:'Pisave: '+faces.bold+' / '+faces.normal});
+    pdf.save('MONOMO_PREDOGLED_rev5.pdf');
+    return true;
   }
   const blob=pdf.output('blob'),path=user.id+'/'+companyId+'/'+(d.doc_type==='invoice'?'racuni':'predracuni')+'/'+d.number+'.pdf';
   const up=await sb.storage.from('documents').upload(path,blob,{contentType:'application/pdf',upsert:true});
