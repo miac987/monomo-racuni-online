@@ -305,20 +305,19 @@ async function makePdf(d,{preview=false}={}){
   };
   payLine('Plačilni pogoji:',d.payment_terms||(paid?'Plačano':'Plačilo po valuti'),253.52,21.552,76.8);
   if(!paid){
-    font(8.7);text('QR KODA ZA PLAČILO',98.727,244.97,{align:'center'});
+    font(7);text('QR KODA ZA PLAČILO',80.165+36*4/85,244.97);
     drawUPN(pdf,qr,80.165,246.116);
     const pay=[['TRR',c.iban],['Banka',c.bank||''],['Prejemnik',c.name],['Koda namena',d.purpose_code||'OTHR'],['Sklic',paymentReference(d)]];
     pay.forEach(([label,value],i)=>payLine(label,value,259.25+i*5));
   }else{
     font(12,true);text('PLAČANO',98.727,262,{align:'center'});
   }
-  // Original brand lockup from approved reference, preserving its Garamond
-  // lettering and three dots. It contains no signature or personal data.
-  pdf.addImage('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAsYAAABYAQAAAADe4AwCAAAE90lEQVR42u2ZwW4bNxCGP64W2UUReDen5hB4F+gLqDe3MKINkPdo0BeoDz3kEFRMIwQ5tGgewU9Q9AEKeO0aTW/VsYcCpXPykQ6Mgk4oTg8rybu2pKiIcxMvA2rJnzM/hz+HthI+TptEfKy2Qd4gb5A3yBvkDfIGeYN8iXySAjwtgYnSN4WsBBQCk7jn4SzP7M3VSBOo4JwJMOb8BtnwYMCChorw/jlStc0K5FOwsA81AmtUkG86ZgWygXPQYAjAdAsPl++l7ZgVyDU0rlo80y7A/k3kc0OuwwFm9um0Pe6iFUE+KGdmUq1C1iAEwLeD7N/vjHP1dT6CnU5ZgiwA+hLVNR9StXzWZf44s9bp7iSco7ODdknY5QrkAFA3npo5J9CFytur6Lxl1vF5VSp3cjAqZyat34vc7MnycVudZeqZSVb57GmnWmv7l54U1THtdr5Mn3V7H5fLqemYBafzPcovsZTApDJMMG845mX+GikBqcYTLiqpuOCnEv54wY/6NReV4YzJt9JsgziAwgAMNaBERETqkNhevaVsptEuOxRCmuih7Ykc2t1ES63sQIxPE5FYeQYMTEahC/vAJSLiuz63GQjpOADjc61wVBO+dO90PQ5wZH0KVWQr9r3zTLx4JhgzQbQdH5y+XcmGOs8PD8o70W+aiDTH70CAwwOAhzDZ6o739+wrCFsOdVKv5nlcPi/z8vYPgyJ+EPO9O44T/ZjnJZBHVP6OBh6QaaKk1ux8zYtnyd+fU/J7eR25xUZdHaS8kIyqaLb9nLtKS4oGQq7cI3IgzoG0jO/taQe4yvOv3l/pc5QEgO0z7qdQYvK5FIysBtsY3+SB/8wgfJNaIGkUdzkbjhwCqCf5kZ+rT96NLwIIeXNuXCfqqC1Z3bU84He57UpgVPNrS644OrkiBzW8BQMngVsNTnxNy2arlIAe2kZAEwFcNQ2+BDgBXDUCcFU0LV2AgbvORks5YxzoiyZCV6GBEQ60pCcAknb80KT6u7wmnsUVtSDVFLIFPwZOGDXEdxS74WF0GcHMr6M5zw12uuiGMETToTMH9UyHRnN5Sae8BMq6rfFR46mO5/6nl7eAIgb0aVvLFCGPXAXkR4DV02sGPsl3y9n0azy39jGdRlz/ExusxofGvXrGRPvWPAK8S6e/GvtyXhUoIiAm7aJHpJifUyDk4Z1tJaU0QTUkTfOjdAD5CPvXYwCRGnoiQCYeGIiIiM/EbSe+cNwtthJ2C61MyGq3nYgvntkdVe992pOQ1b4Qez+r5anZs+6L2g4Sz1Yi4hExkIhoKCQAQxERMUocmS8cfTK4V+ge/R6PycQkiUXVoMT22EvEUjDQWJyqeYJnO2n0OYcUKihR8/NpIKZPGdMnh5IqBuGY/jQ7SprK9RcPfIWpeigo1ROiaYqJOBiIGBARTW96pSgRJAyDshS6dgNT0E8YImKyxN1KbHpbie3xKBGjhIHNXOITlziEkDVsBBiKOJSIGDJZ0P50g3Y3kzAUN++aRVM8IqKViAQyEXEMFg2TDnK4svpy5DAQETkTEZFXC4HFDlcgHy5EjuYlT3Ov7axRc4f8Bl+aVq9XgP5/5E6l5W/ydfy6c49dqaWPPgT5eDk1q17Ha7wt77RrwePd7sdIlryO18mGfrv38OqrRX8AGx1m73JzbISOA3W1zt8K1OY/NRvkDfIGeYP8Ae0/00kShMGtr34AAAAASUVORK5CYII=','PNG',127.5,272.6,62.5,7.6,undefined,'FAST');
+  // Brand lockup: EB Garamond 12 Italic, regular weight; original placement.
+  pdf.addImage('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAsYAAABYAQAAAADe4AwCAAAFaUlEQVR42u2Yz4scRRTHP93bZFsMTN/8ATplUPDgId6imJ3CU8CLf4CHiLmIIB5yUIg75Rrw4CELgh5d9eLNHBSCIKkQwYEgzmEJOYhbSfawmKA9k1VrJjX1PMzsbs/u7A+jHpR5l5quqv7U41uvXr3pRPh3bJDyb9mUPCVPyVPylDwl/z/JvVGj/3Fya9j4eyQPkmKfBfL91egogEtmbKV05svqPKk4+DQKIKO16f8kExESEYnURMRTl5G966RiobH1uxPrIiJeLotcll0spDBADHTpAi3WNpbUhdlPcAt2LzUCWCgRwNLfGMl21bHcnALZXuQ1aMMSaMQgWw5V/UkrOqeJAvCcgBN76WxhVgSoSwCaI6Heq0o7ZjdHcm/1/DBq747rbCEgQElgS7ndg8rt6GmPWj+uhoFY6d94b/f9y7bJPWEHKvG7xS7vITFseLE6NiyAEIAwRi32CrZNWdweC8fNRauaIAS9QLstRafZ1GsDOqa4MdCDAnIxq2J6J9Ggbww0ct18u9pT8sgzeoFisTN2mv2kvfkIfaF/ob0QcetcveiX1l24APRxkVtWQFhZh/6j1v7UeyOW8JHw5lU7JIetAATYfFb+7VMCd/mR07RKrkXO3+GWAjw6mNWzfUVf2d9h7TFn7FU9+ODcN6eicK26DbYcVxCgE8w8rPPZpRKWWOI7fZvVAKYtwAk8eB5ag9v8qhZbvn+SYM7M66W9s2jkU8+g0E44clsvviMk0bSVBQo7/21PCpZhGdWGAi4qQ8miZyY0x2JzDDnS5uzrpNASbh8WTsa5me+f+DjJAY4m9uH7VX5Mc0w/+0KCIkmf/wUgIbvv0NzM0GcP4NyOw3HkwZKMfHGRtppXJpwx/S4YEHSa3wijRCJzgMa9v3FUFp46Y3aqUUGHukuDKHov2yUCKVd4Q+YoHKgELMYECPyCJsAAZaOoNLDOlX3vQQfILSO65zX+JR6PpjEaWjzrKTBgsqE3NkIBDsG/tA/ZkGF0+zmiIcMljjUHKiNSgu6M0u0gGDBFis4FMkyeuL3JHqyPRBjQ9WQlQhLmsaBTqZsUetDDAV7IAiaP2nqK8gBVQQJL8DP8aACKdDO5xpaLVYAyDNVJ4uSqwIxR8zI00ayG1TY2BWVBGwIuHieLihLKrAdEcpoAeYlKN8hDJ9SkVJsSNbQ8n5RAJOtBAWegX8PTdXSdBRIaBSiCId2Ixg2f1ZbLaTU4gsGaOHvM5UR0TimAzzg9b9cjbWjn3TZlGN4eZg0HxM6+Ome8Cs319GvzoiEETPc8CtZt+Pw31n5fMawYQxt6KDgOT5JhCGWVPMzzeiyYdYtPuTgXufurIvYxBQtR45+EL7qUy1ERVSFL0I1kwbzlC93yxP5IjWwTmVQyiTTgj/NZRv/tldMZumA5EQbqKwNFjs7E5liw6ifNyiqa1/gQ9cf5BJZH5z4AND2QiANmRUTE0xDXDPWY9MrauetSL2ud2HAyI+Kb53ysX4r1myI3Y8OK2HqQOBvqXlzzjpS1jogEJAKIB2bEAbXx4mK2F+oise4bd2Pz+rCvOqV5U+SyhM3nO+IbskVOJACzUu4kDy2OVTX1baPvTa4Yk20BUfDP2LCSSRke3HzSmaleB5X78gBkDRkJUJCNR95BLd+lYnRQEzHQkDgs1Seo1txV9G07Wq0YCzgKJ8GSmB2y/x2dD4OGggTQHJo4LVSvyKgPsukpzJAYOMwh4CgP/nXvZNd/QK4mImKbIiLJZJk7VZnf3B7s9UmvIAcx/0r1nae3QyaSkwMFZ69WqeYHs2F8tPOAv+fvz1lV/fTwttEZP/ESnX4zn5Kn5Cl5Sp6Sp+T/FPlPJdFT+u7lIbMAAAAASUVORK5CYII=','PNG',127.5,272.6,62.5,7.6,undefined,'FAST');
   const pages=pdf.getNumberOfPages();
   for(let i=1;i<=pages;i++){
     pdf.setPage(i);
-    if(preview){font(7,true);text('PREDOGLED · NI RAČUN · NE PLAČAJ',L,8);font(7);text('Rev. 17 | '+faces.bold+' / '+faces.normal,E,8,{align:'right'})}
+    if(preview){font(7,true);text('PREDOGLED · NI RAČUN · NE PLAČAJ',L,8);font(7);text('Rev. 18 | '+faces.bold+' / '+faces.normal,E,8,{align:'right'})}
     if(pages>1){font(6.7);text(i+' / '+pages,E,footerStart-5,{align:'right'})}
     footerRows.forEach((fields,k)=>{
       const fy=footerStart+k*3.5;font(footerSize);
@@ -329,8 +328,8 @@ async function makePdf(d,{preview=false}={}){
     });
   }
   if(preview){
-    pdf.setProperties({title:'MONOMO – predogled oblikovanja revizija 17',subject:'Pisave: '+faces.bold+' / '+faces.normal});
-    pdf.save('MONOMO_PREDOGLED_rev17.pdf');
+    pdf.setProperties({title:'MONOMO – predogled oblikovanja revizija 18',subject:'Pisave: '+faces.bold+' / '+faces.normal});
+    pdf.save('MONOMO_PREDOGLED_rev18.pdf');
     return true;
   }
   const blob=pdf.output('blob'),path=user.id+'/'+companyId+'/'+(d.doc_type==='invoice'?'racuni':'predracuni')+'/'+d.number+'.pdf';
